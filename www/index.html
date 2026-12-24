@@ -1,1 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>豆记离线记账</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --brand: #f27c38;
+      --brand-soft: #fff2e8;
+      --brand-border: #f7b892;
+      --income: #059669;
+      --expense: #dc2626;
+      --border: #e5e7eb;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 96px;
+    }
+    .app { max-width: 680px; margin: 0 auto; padding: 14px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 12px;
+    }
+    .topbar h1 { margin: 0; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    button {
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      border-radius: 10px; padding: 8px 11px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    button.icon-btn { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; font-size: 18px; }
 
+    .card {
+      background: var(--card); border-radius: var(--radius); padding: 14px;
+      margin-bottom: 12px; box-shadow: 0 2px 8px rgba(17, 24, 39, 0.04);
+    }
+    .hero {
+      background: linear-gradient(135deg, #e07a3d 0%, #c85a22 100%);
+      color: #fff; border-radius: 18px; padding: 16px; margin-bottom: 12px;
+    }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .month-ctl { display: flex; align-items: center; gap: 8px; }
+    .month-ctl button {
+      background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.3); color: #fff;
+      width: 30px; height: 30px; padding: 0; border-radius: 999px;
+    }
+    .month-label { font-size: 17px; font-weight: 700; }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+    .summary-label { font-size: 12px; opacity: 0.9; margin-bottom: 3px; }
+    .summary-val { font-size: 18px; font-weight: 700; }
+    .hint { margin-top: 8px; font-size: 11px; opacity: 0.88; }
+
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      border-radius: 999px; padding: 6px 12px; font-size: 13px; white-space: nowrap; cursor: pointer;
+    }
+    .chip.active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 700; }
+
+    .chart-wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .legend { flex: 1 1 210px; display: flex; flex-direction: column; gap: 8px; }
+    .legend-row { font-size: 13px; }
+    .legend-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+    .bar-bg { height: 5px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+
+    .list-title { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+    .tx-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 11px 0; border-bottom: 1px solid var(--border);
+    }
+    .tx-item:last-child { border-bottom: none; }
+    .tx-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .tx-badge {
+      width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+      font-size: 20px; flex-shrink: 0; background: #f9fafb; border: 1px solid var(--border);
+    }
+    .tx-cat { font-size: 14px; font-weight: 600; }
+    .tx-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .tx-right { display: flex; align-items: center; gap: 8px; }
+    .tx-amount { font-size: 15px; font-weight: 700; white-space: nowrap; }
+    .val-income { color: var(--income); }
+    .val-expense { color: var(--expense); }
+    .del-btn { border: none; background: transparent; color: var(--muted); font-size: 16px; padding: 4px 6px; }
+
+    .fab {
+      position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom));
+      width: 58px; height: 58px; border-radius: 50%; background: var(--brand); color: #fff;
+      border: none; font-size: 28px; box-shadow: 0 8px 22px rgba(242, 124, 56, 0.38);
+      display: grid; place-items: center; z-index: 20;
+    }
+
+    /* 底部记账面板（贴近截图样式） */
+    .sheet-backdrop {
+      position: fixed; inset: 0; background: rgba(17, 24, 39, 0.45);
+      display: none; align-items: flex-end; justify-content: center; z-index: 50;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .sheet {
+      width: 100%; max-width: 680px; background: #fff;
+      border-radius: 24px 24px 0 0; padding: 16px 16px calc(12px + env(safe-area-inset-bottom));
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.16);
+    }
+    .sheet-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .seg { display: inline-flex; background: #f3f4f6; border-radius: 999px; padding: 3px; }
+    .seg button {
+      border: none; background: transparent; border-radius: 999px;
+      padding: 7px 24px; font-size: 14px; color: var(--muted);
+    }
+    .seg button.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .close-btn { border: none; background: transparent; font-size: 22px; color: #9ca3af; padding: 4px 8px; }
+
+    .amount-row {
+      display: flex; align-items: baseline; justify-content: flex-end; gap: 6px;
+      padding: 6px 4px 12px; border-bottom: 1px solid #f3f4f6;
+    }
+    .currency-mini {
+      border: 1px solid var(--border); background: #f9fafb; border-radius: 8px;
+      padding: 3px 7px; font-size: 12px; font-weight: 700; color: var(--muted);
+    }
+    .amount-display { font-size: 36px; font-weight: 700; color: #374151; letter-spacing: -0.5px; }
+
+    /* 分类图标网格：5列卡片样式 */
+    .cat-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+      padding: 12px 0; max-height: 172px; overflow-y: auto;
+    }
+    .cat-tile {
+      border: 1.5px solid transparent; background: transparent; border-radius: 14px;
+      padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      cursor: pointer;
+    }
+    .cat-tile .cat-icon {
+      width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+      font-size: 24px; background: #f9fafb;
+    }
+    .cat-tile .cat-name { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .cat-tile.active {
+      background: var(--brand-soft); border-color: var(--brand-border);
+    }
+    .cat-tile.active .cat-icon { background: #fff; }
+    .cat-tile.active .cat-name { color: var(--brand); font-weight: 700; }
+
+    .meta-row { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; margin: 8px 0 12px; }
+    .meta-input {
+      width: 100%; background: #f3f4f6; border: none; border-radius: 12px;
+      padding: 11px 12px; font-size: 14px; color: var(--text);
+    }
+    .save-btn {
+      width: 100%; background: var(--brand); color: #fff; border: none;
+      border-radius: 14px; padding: 13px; font-size: 16px; font-weight: 700; margin-bottom: 10px;
+    }
+
+    /* 数字小键盘 */
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .key {
+      border: none; background: #f9fafb; border-radius: 10px;
+      padding: 13px 0; font-size: 20px; font-weight: 600; color: var(--text);
+    }
+    .key:active { background: #e5e7eb; }
+    .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <h1>🐷 豆记离线记账</h1>
+      <div class="actions">
+        <button id="exportCsvBtn">导出 CSV</button>
+        <button id="exportJsonBtn">备份</button>
+        <button id="importJsonBtn">恢复</button>
+        <input id="importFileInput" type="file" accept=".json,application/json" hidden />
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="hero-top">
+        <div class="month-ctl">
+          <button id="prevMonthBtn" aria-label="上个月">‹</button>
+          <span class="month-label" id="monthLabel"></span>
+          <button id="nextMonthBtn" aria-label="下个月">›</button>
+        </div>
+        <span style="font-size:12px;opacity:0.9;">月度结余</span>
+      </div>
+      <div class="summary-grid">
+        <div><div class="summary-label">收入</div><div class="summary-val" id="totalIncome">0.00</div></div>
+        <div><div class="summary-label">支出</div><div class="summary-val" id="totalExpense">0.00</div></div>
+        <div><div class="summary-label">结余</div><div class="summary-val" id="totalBalance">0.00</div></div>
+      </div>
+      <div class="hint" id="currencyHint" hidden>注：「全部」为原币种数值直接相加，切换单一币种可查看准确汇总。</div>
+    </div>
+
+    <div class="card">
+      <div class="chips" id="currencyChips"></div>
+    </div>
+
+    <div class="card">
+      <div class="list-title">支出分类统计</div>
+      <div class="chart-wrap">
+        <canvas id="donutCanvas" width="136" height="136"></canvas>
+        <div class="legend" id="legendList"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="list-title" id="listTitle">当月明细</div>
+      <div id="txList"></div>
+    </div>
+  </div>
+
+  <button class="fab" id="openAddBtn" aria-label="记一笔">+</button>
+
+  <div class="sheet-backdrop" id="sheetBackdrop">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-header">
+        <div class="seg">
+          <button type="button" id="typeExpenseBtn" class="active">支出</button>
+          <button type="button" id="typeIncomeBtn">收入</button>
+        </div>
+        <button type="button" class="close-btn" id="closeSheetBtn" aria-label="关闭">✕</button>
+      </div>
+
+      <div class="amount-row">
+        <button type="button" class="currency-mini" id="cycleCurrencyBtn" title="点击切换币种">HKD</button>
+        <div class="amount-display" id="amountDisplay">0</div>
+      </div>
+
+      <div class="cat-grid" id="catGrid"></div>
+
+      <div class="meta-row">
+        <input class="meta-input" id="noteInput" type="text" placeholder="备注（选填）" />
+        <input class="meta-input" id="dateInput" type="date" />
+      </div>
+
+      <button type="button" class="save-btn" id="saveTxBtn">保存</button>
+
+      <div class="keypad" id="keypad"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "offline_ledger_tx_v1";
+    const PREF_KEY = "offline_ledger_pref_v1";
+    const PALETTE = ["#f27c38", "#0ea5e9", "#10b981", "#8b5cf6", "#ec4899", "#f59e0b", "#6366f1", "#64748b"];
+
+    const CATEGORIES = {
+      EXPENSE: [
+        { name: "餐饮", icon: "🍚", bg: "#fff7ed" },
+        { name: "交通", icon: "🚌", bg: "#fef9c3" },
+        { name: "购物", icon: "🛍️", bg: "#fce7f3" },
+        { name: "居家", icon: "🏠", bg: "#f3f4f6" },
+        { name: "娱乐", icon: "🎮", bg: "#eef2ff" },
+        { name: "医疗", icon: "💊", bg: "#ecfdf5" },
+        { name: "通讯", icon: "📱", bg: "#eff6ff" },
+        { name: "教育", icon: "📚", bg: "#faf5ff" }
+      ],
+      INCOME: [
+        { name: "工资", icon: "💼", bg: "#ecfdf5" },
+        { name: "奖金", icon: "🧧", bg: "#fef2f2" },
+        { name: "投资", icon: "📈", bg: "#eff6ff" },
+        { name: "兼职", icon: "💻", bg: "#f5f3ff" },
+        { name: "其他", icon: "✨", bg: "#f9fafb" }
+      ]
+    };
+
+    const CURRENCY_CYCLE = ["HKD", "CNY", "USD"];
+
+    function getCategoryMeta(type, name) {
+      const list = CATEGORIES[type] || CATEGORIES.EXPENSE;
+      return list.find(c => c.name === name) || { name, icon: "🏷️", bg: "#f3f4f6" };
+    }
+
+    function toMonthKey(ts) {
+      const d = new Date(ts);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function shiftMonthKey(monthKey, delta) {
+      const [y, m] = monthKey.split("-").map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function formatDateTime(ts) {
+      const d = new Date(ts);
+      return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    }
+
+    function toDateInputValue(ts = Date.now()) {
+      const d = new Date(ts - new Date().getTimezoneOffset() * 60000);
+      return d.toISOString().slice(0, 10);
+    }
+
+    let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let prefs = Object.assign({ month: toMonthKey(Date.now()), currency: "全部" }, JSON.parse(localStorage.getItem(PREF_KEY) || "{}"));
+
+    // 弹窗草稿状态
+    let draftType = "EXPENSE";
+    let draftCategory = "餐饮";
+    let draftCurrency = "HKD";
+    let draftAmount = "0";
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+      localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+    }
+
+    function getFilteredTransactions() {
+      return transactions
+        .filter(tx => toMonthKey(tx.timestamp) === prefs.month)
+        .filter(tx => prefs.currency === "全部" || tx.currency.toUpperCase() === prefs.currency)
+        .sort((a, b) => b.timestamp - a.timestamp);
+    }
+
+    function drawDonut(stats) {
+      const canvas = document.getElementById("donutCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const cx = canvas.width / 2, cy = canvas.height / 2, r = 48, lineWidth = 22;
+
+      if (!stats.length) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = "#e5e7eb";
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+        return;
+      }
+
+      let start = -Math.PI / 2;
+      stats.forEach((s, i) => {
+        const sweep = s.ratio * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, start, start + sweep);
+        ctx.strokeStyle = PALETTE[i % PALETTE.length];
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+        start += sweep;
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function render() {
+      document.getElementById("monthLabel").textContent = prefs.month;
+
+      const dynamicCurrencies = [...new Set(transactions.map(t => (t.currency || "HKD").toUpperCase()))];
+      const currencies = [...new Set(["全部", "HKD", "CNY", "USD", ...dynamicCurrencies])];
+      const chipsEl = document.getElementById("currencyChips");
+      chipsEl.innerHTML = "";
+      currencies.forEach(cur => {
+        const btn = document.createElement("button");
+        btn.className = "chip" + (cur === prefs.currency ? " active" : "");
+        btn.textContent = cur;
+        btn.onclick = () => { prefs.currency = cur; saveData(); render(); };
+        chipsEl.appendChild(btn);
+      });
+
+      const filtered = getFilteredTransactions();
+      const income = filtered.filter(t => t.type === "INCOME").reduce((sum, t) => sum + t.amount, 0);
+      const expense = filtered.filter(t => t.type === "EXPENSE").reduce((sum, t) => sum + t.amount, 0);
+      const balance = income - expense;
+
+      document.getElementById("totalIncome").textContent = income.toFixed(2);
+      document.getElementById("totalExpense").textContent = expense.toFixed(2);
+      document.getElementById("totalBalance").textContent = balance.toFixed(2);
+      document.getElementById("currencyHint").hidden = prefs.currency !== "全部";
+
+      const catMap = new Map();
+      filtered.filter(t => t.type === "EXPENSE").forEach(t => {
+        catMap.set(t.category, (catMap.get(t.category) || 0) + t.amount);
+      });
+      const stats = [...catMap.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(([category, amount]) => ({ category, amount, ratio: expense > 0 ? amount / expense : 0 }));
+
+      drawDonut(stats);
+      const legendEl = document.getElementById("legendList");
+      if (!stats.length) {
+        legendEl.innerHTML = `<div class="empty">当前筛选条件下暂无支出数据</div>`;
+      } else {
+        legendEl.innerHTML = stats.map((s, i) => {
+          const color = PALETTE[i % PALETTE.length];
+          const meta = getCategoryMeta("EXPENSE", s.category);
+          const pct = (s.ratio * 100).toFixed(1);
+          return `
+            <div class="legend-row">
+              <div class="legend-top">
+                <span><i class="dot" style="background:${color}"></i>${meta.icon} ${escapeHtml(s.category)}</span>
+                <strong>${s.amount.toFixed(2)} (${pct}%)</strong>
+              </div>
+              <div class="bar-bg"><div class="bar-fill" style="width:${(s.ratio * 100).toFixed(1)}%;background:${color}"></div></div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      document.getElementById("listTitle").textContent = `当月明细 (${filtered.length} 笔)`;
+      const listEl = document.getElementById("txList");
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty">本月暂无记录，点击右下角 + 记一笔。</div>`;
+      } else {
+        listEl.innerHTML = filtered.map(tx => {
+          const meta = getCategoryMeta(tx.type, tx.category);
+          const sign = tx.type === "EXPENSE" ? "-" : "+";
+          const cls = tx.type === "EXPENSE" ? "val-expense" : "val-income";
+          return `
+            <div class="tx-item">
+              <div class="tx-left">
+                <div class="tx-badge" style="background:${meta.bg}">${meta.icon}</div>
+                <div>
+                  <div class="tx-cat">${escapeHtml(tx.category)} · ${escapeHtml(tx.currency)}</div>
+                  <div class="tx-meta">${formatDateTime(tx.timestamp)}${tx.note ? " · " + escapeHtml(tx.note) : ""}</div>
+                </div>
+              </div>
+              <div class="tx-right">
+                <span class="tx-amount ${cls}">${sign}${tx.amount.toFixed(2)}</span>
+                <button class="del-btn" data-id="${tx.id}" title="删除">✕</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+        listEl.querySelectorAll(".del-btn").forEach(btn => {
+          btn.onclick = () => {
+            transactions = transactions.filter(t => t.id !== btn.getAttribute("data-id"));
+            saveData();
+            render();
+          };
+        });
+      }
+    }
+
+    function renderCategoryGrid() {
+      const grid = document.getElementById("catGrid");
+      const list = CATEGORIES[draftType] || CATEGORIES.EXPENSE;
+      if (!list.some(c => c.name === draftCategory)) {
+        draftCategory = list[0].name;
+      }
+      grid.innerHTML = list.map(c => `
+        <button type="button" class="cat-tile ${c.name === draftCategory ? "active" : ""}" data-name="${escapeHtml(c.name)}">
+          <div class="cat-icon" style="background:${c.bg}">${c.icon}</div>
+          <div class="cat-name">${escapeHtml(c.name)}</div>
+        </button>
+      `).join("");
+
+      grid.querySelectorAll(".cat-tile").forEach(tile => {
+        tile.onclick = () => {
+          draftCategory = tile.getAttribute("data-name");
+          renderCategoryGrid();
+        };
+      });
+    }
+
+    function renderSheetState() {
+      document.getElementById("typeExpenseBtn").classList.toggle("active", draftType === "EXPENSE");
+      document.getElementById("typeIncomeBtn").classList.toggle("active", draftType === "INCOME");
+      document.getElementById("cycleCurrencyBtn").textContent = draftCurrency;
+      document.getElementById("amountDisplay").textContent = draftAmount;
+      renderCategoryGrid();
+    }
+
+    function initKeypad() {
+      const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
+      const keypad = document.getElementById("keypad");
+      keypad.innerHTML = keys.map(k => `<button type="button" class="key" data-k="${k}">${k}</button>`).join("");
+      keypad.querySelectorAll(".key").forEach(btn => {
+        btn.onclick = () => {
+          const k = btn.getAttribute("data-k");
+          if (k === "⌫") {
+            draftAmount = draftAmount.length > 1 ? draftAmount.slice(0, -1) : "0";
+          } else if (k === ".") {
+            if (!draftAmount.includes(".")) draftAmount += ".";
+          } else {
+            if (draftAmount === "0") draftAmount = k;
+            else {
+              const parts = draftAmount.split(".");
+              if (parts.length === 2 && parts[1].length >= 2) return;
+              draftAmount += k;
+            }
+          }
+          document.getElementById("amountDisplay").textContent = draftAmount;
+        };
+      });
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    const backdrop = document.getElementById("sheetBackdrop");
+    document.getElementById("openAddBtn").onclick = () => {
+      draftType = "EXPENSE";
+      draftCategory = "餐饮";
+      draftCurrency = prefs.currency === "全部" ? "HKD" : prefs.currency;
+      draftAmount = "0";
+      document.getElementById("noteInput").value = "";
+      document.getElementById("dateInput").value = toDateInputValue();
+      renderSheetState();
+      backdrop.classList.add("open");
+    };
+    document.getElementById("closeSheetBtn").onclick = () => backdrop.classList.remove("open");
+    backdrop.onclick = (e) => { if (e.target === backdrop) backdrop.classList.remove("open"); };
+
+    document.getElementById("typeExpenseBtn").onclick = () => { draftType = "EXPENSE"; renderSheetState(); };
+    document.getElementById("typeIncomeBtn").onclick = () => { draftType = "INCOME"; renderSheetState(); };
+    document.getElementById("cycleCurrencyBtn").onclick = () => {
+      const idx = CURRENCY_CYCLE.indexOf(draftCurrency);
+      draftCurrency = CURRENCY_CYCLE[(idx + 1) % CURRENCY_CYCLE.length];
+      document.getElementById("cycleCurrencyBtn").textContent = draftCurrency;
+    };
+
+    document.getElementById("saveTxBtn").onclick = () => {
+      const amount = parseFloat(draftAmount);
+      if (!(amount > 0)) return;
+      const note = document.getElementById("noteInput").value.trim();
+      const dateStr = document.getElementById("dateInput").value;
+      const now = new Date();
+      const [y, m, d] = (dateStr || toDateInputValue()).split("-").map(Number);
+      const ts = new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds()).getTime();
+
+      transactions.push({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        type: draftType,
+        amount,
+        currency: draftCurrency,
+        category: draftCategory,
+        note,
+        timestamp: ts
+      });
+      saveData();
+      backdrop.classList.remove("open");
+      render();
+    };
+
+    document.getElementById("prevMonthBtn").onclick = () => { prefs.month = shiftMonthKey(prefs.month, -1); saveData(); render(); };
+    document.getElementById("nextMonthBtn").onclick = () => { prefs.month = shiftMonthKey(prefs.month, 1); saveData(); render(); };
+
+    document.getElementById("exportCsvBtn").onclick = () => {
+      const rows = getFilteredTransactions();
+      const header = ["id", "type", "amount", "currency", "category", "note", "datetime"];
+      const lines = [header.join(",")];
+      rows.forEach(t => {
+        const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        lines.push([t.id, t.type, t.amount, t.currency, esc(t.category), esc(t.note), esc(formatDateTime(t.timestamp))].join(","));
+      });
+      downloadFile(`ledger_${prefs.month}_${prefs.currency}.csv`, "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8;");
+    };
+
+    document.getElementById("exportJsonBtn").onclick = () => {
+      downloadFile(`ledger_backup_${prefs.month}.json`, JSON.stringify(transactions, null, 2), "application/json");
+    };
+
+    const fileInput = document.getElementById("importFileInput");
+    document.getElementById("importJsonBtn").onclick = () => fileInput.click();
+    fileInput.onchange = async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (!Array.isArray(parsed)) throw new Error("格式不正确");
+        transactions = parsed;
+        saveData();
+        render();
+        alert(`已恢复 ${transactions.length} 条记录`);
+      } catch {
+        alert("导入失败：请选择有效的 JSON 备份文件");
+      } finally {
+        fileInput.value = "";
+      }
+    };
+
+    initKeypad();
+    render();
+  </script>
+</body>
+</html>
